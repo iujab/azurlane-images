@@ -2,6 +2,7 @@
 #
 # Restrict downloads and extraction to what this repo publishes:
 #   painting/      full skin art, mesh-reconstructed by azlassets imgrecon  -> paintings/*.webp
+#   paintingface/  separate face sprites; face 0 is composited into paintings that ship without one
 #   shipyardicon/  high-res ship icons                                      -> thumbnails/*.png
 # The full client is ~30 GB of bundles; this keeps it to single-digit GB.
 # Unset options fall back to the library defaults (see `azl convert` output or
@@ -15,7 +16,7 @@ asset-directory = "ClientAssets"
 extract-directory = "ClientExtract"
 
 [download.filters]
-whitelist = ["painting/", "shipyardicon/"]
+whitelist = ["painting/", "paintingface/", "shipyardicon/"]
 blacklist = []
 
 [extract.filters]
