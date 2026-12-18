@@ -64,11 +64,17 @@ jobs:
         run: |
           # wrapper around `azl extract`: a bundle that fails to extract is logged
           # and skipped instead of aborting the whole run (see scripts/extract_images.py)
-          python -m scripts.extract_images EN 2>&1 | tee extract.log
+          # tr: SKIP lines share a line with the \r-redrawn progress bar
+          python -m scripts.extract_images EN 2>&1 | tr '\r' '\n' | tee extract.log | grep -v 'Progress' || true
           echo "Skipped bundles: $(grep -c '^SKIP ' extract.log || true)"
           grep '^SKIP ' extract.log || true
           echo "Extracted PNGs:"
           find ClientExtract -name "*.png" 2>/dev/null | wc -l
+
+      - name: Composite separate face sprites into paintings
+        # Some skins ship their default face as paintingface/<skin>/0, drawn over a
+        # transparent slot at runtime. Paste it in before the images are published.
+        run: python -m scripts.painting_fixes composite-faces EN
 
       - name: Free disk before sync
         run: |
