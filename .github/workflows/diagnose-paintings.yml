@@ -7,7 +7,7 @@ on:
     branches: ['diag/**']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   diagnose:
@@ -35,10 +35,32 @@ jobs:
         run: python -m azl download EN
       - name: Diagnose bundles
         run: python -m scripts.diagnose_paintings | tee diagnose.txt
-      - name: Extract with azlassets (same as production)
+      - name: Dump face placement from the prefabs
         run: |
-          python -m scripts.extract_images EN 2>&1 | tr '\r' '\n' | grep -v 'Progress' | tee extract.log
+          python - <<'PY'
+          from pathlib import Path
+          from scripts.painting_fixes import dump_rects
+          for n in ["yinggelahan_3", "yinggelahan_3_n", "nabulesi_3", "daiduo_3"]:
+              b = Path("ClientAssets/EN/AssetBundles/painting") / n
+              print("###", n)
+              for r in dump_rects(b):
+                  print("  ", r)
+          PY
+      - name: Extract with the mesh-name fallback
+        run: |
+          python - <<'PY' 2>&1 | tr '\r' '\n' | grep -v 'Progress' | tee extract.log
+          import sys
+          from scripts import painting_fixes, extract_images
+          painting_fixes.install()
+          extract_images.main(["EN"])
+          PY
           find ClientExtract -name '*.png' | sort | tee extracted.txt
+      - name: Publish outputs to the branch for review
+        run: |
+          mkdir -p diag-out && cp -r ClientExtract/EN/*/painting ClientExtract/EN/*/paintingface diag-out/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diag-out && git commit -m "diag: extracted output [skip ci]" && git push
       - uses: actions/upload-artifact@v4
         with:
           name: diagnose
