@@ -1,0 +1,49 @@
+name: Diagnose Paintings
+
+# Temporary diagnostic: re-download a handful of painting bundles fresh (no
+# cache) and report why reconstruction fails. Runs on push to diag/** only.
+on:
+  push:
+    branches: ['diag/**']
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Restrict download to the suspect skins (+ one known-good control)
+        run: |
+          python - <<'PY'
+          import re, pathlib
+          p = pathlib.Path("config/userconfig.toml")
+          s = p.read_text()
+          wl = ["painting/nabulesi_3", "painting/yinggelahan_3", "painting/quejie",
+                "paintingface/nabulesi_3", "paintingface/yinggelahan_3",
+                "painting/daiduo_3", "paintingface/daiduo_3"]
+          s = re.sub(r'(\[download\.filters\]\s*\nwhitelist = )\[[^\]]*\]', lambda m: m.group(1) + repr(wl).replace("'", '"'), s)
+          p.write_text(s); print(s)
+          PY
+      - name: Download fresh
+        run: python -m azl download EN
+      - name: Diagnose bundles
+        run: python -m scripts.diagnose_paintings | tee diagnose.txt
+      - name: Extract with azlassets (same as production)
+        run: |
+          python -m scripts.extract_images EN 2>&1 | tr '\r' '\n' | grep -v 'Progress' | tee extract.log
+          find ClientExtract -name '*.png' | sort | tee extracted.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diagnose
+          path: |
+            diagnose.txt
+            extract.log
+            extracted.txt
+            ClientExtract
