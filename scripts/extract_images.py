@@ -31,7 +31,15 @@ def extract_assetbundle_tolerant(bpath, targetdir):
 
 
 def install() -> None:
-    """Patch the module-level function the process pool resolves by name."""
+    """Patch the module-level function the process pool resolves by name.
+
+    Also installs the mesh-name fallback (scripts/painting_fixes.py) so meshes
+    named without the "-mesh" suffix are still applied instead of saving the
+    raw, scrambled texture atlas.
+    """
+    from scripts import painting_fixes
+
+    painting_fixes.install()
     extractor.extract_assetbundle = extract_assetbundle_tolerant
 
 

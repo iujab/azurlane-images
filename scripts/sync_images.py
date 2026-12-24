@@ -6,6 +6,7 @@ copy is canonical; if upstream changes a skin's art, we keep our version.
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -33,6 +34,11 @@ def add_if_new(src: Path, dest: Path) -> bool:
     return True
 
 
+def is_collision_copy(path: Path) -> bool:
+    """True for azlassets' "<name> (n).png" duplicates."""
+    return re.search(r" \(\d+\)$", path.stem) is not None
+
+
 def sync_paintings(extract_dir: Path, target_dir: Path) -> int:
     """Walk extract_dir for *.png and write missing webps into target_dir.
 
@@ -47,6 +53,12 @@ def sync_paintings(extract_dir: Path, target_dir: Path) -> int:
     added = 0
     written_this_run: dict[Path, Path] = {}
     for png in sorted(extract_dir.rglob("*.png")):
+        if is_collision_copy(png):
+            # azlassets names a second texture with the same name "<name> (1)".
+            # Those are atlases it could not pair with a mesh (e.g. "quejie (1)"),
+            # never real paintings, so they are not published.
+            print(f"- skip collision copy {png.name}", flush=True)
+            continue
         target = target_dir / f"{png.stem}.webp"
         if target in written_this_run:
             raise RuntimeError(
